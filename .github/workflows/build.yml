@@ -1,0 +1,21 @@
+name: Build GameYob DS
+
+on:
+  push:
+    branches: [ patch-1 ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    container:
+      image: devkitpro/devkitarm:latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compile NDS ROM
+        run: make
+      - name: Upload gameyob.nds
+        uses: actions/upload-artifact@v4
+        with:
+          name: gameyob-ds
+          path: "*.nds"
