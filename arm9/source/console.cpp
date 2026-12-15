@@ -115,6 +115,12 @@ void consoleOutputFunc(int value) {
     }
 }
 void returnToLauncherFunc(int value) {
+    muteSND();
+    if (!autoSavingEnabled && numRamBanks && !gbsMode) {
+        printMenuMessage("Saving SRAM...");
+        saveGame();
+    }
+    unloadRom();
     exit(0);
 }
 
