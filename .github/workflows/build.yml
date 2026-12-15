@@ -18,7 +18,7 @@ jobs:
         run: |
           git config --global --add safe.directory /__w/GameYob/GameYob
           export PATH="/opt/devkitpro/devkitARM/bin:/opt/devkitpro/tools/bin:$PATH"
-          mkdir -p /opt/devkitpro/dswifi_stub/include /opt/devkitpro/dswifi_stub/lib
+          mkdir -p /opt/devkitpro/dswifi_stub/include/nds /opt/devkitpro/dswifi_stub/lib
 
           cat << 'EOF' > /opt/devkitpro/dswifi_stub/include/legacy_nds.h
           #pragma once
@@ -37,7 +37,7 @@ jobs:
           #define PM_REQ_SLEEP_ENABLE  2
           #endif
 
-          /* Shared uncached IPC slots in main RAM (0x02FFF000) for ARM7<->ARM9 FIFO emulation */
+          /* Shared uncached IPC slots in main RAM (0x02FFF200) for ARM7<->ARM9 FIFO emulation */
           typedef struct {
               volatile u32 flag[8];
               volatile u32 val[8];
@@ -72,6 +72,11 @@ jobs:
           static inline void installSystemFIFO(void) {}
           static inline void setPowerButtonCB(VoidFn cb) { (void)cb; }
           static inline bool isRumbleInserted(void) { return false; }
+          EOF
+
+          cat << 'EOF' > /opt/devkitpro/dswifi_stub/include/nds/fifocommon.h
+          #pragma once
+          #include "../legacy_nds.h"
           EOF
 
           cat << 'EOF' > /opt/devkitpro/dswifi_stub/include/dswifi7.h
