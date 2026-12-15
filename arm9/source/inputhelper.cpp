@@ -627,10 +627,19 @@ const char* getRomBasename() {
 void unloadRom() {
     doAtVBlank(clearGFX);
 
-    gameboySyncAutosave();
-    if (saveFile != NULL)
-        fclose(saveFile);
-    saveFile = NULL;
+    if (saveFile != NULL) {
+        if (autoSavingEnabled) {
+            autosaveStarted = true;
+            gameboySyncAutosave();
+        }
+        if (saveFile != NULL) {
+            fflush(saveFile);
+            fclose(saveFile);
+            saveFile = NULL;
+        }
+    }
+    flushFatCache();
+
     // unload previous save
     if (externRam != NULL) {
         free(externRam);
@@ -747,6 +756,7 @@ int saveGame()
             break;
     }
 
+    fflush(saveFile);
     flushFatCache();
 
     return 0;
@@ -756,7 +766,7 @@ bool wroteToSramThisFrame=false;
 int framesSinceAutosaveStarted=0;
 
 void gameboySyncAutosave() {
-    if (!autosaveStarted)
+    if (!autosaveStarted || saveFile == NULL)
         return;
 
     numSaveWrites = 0;
@@ -779,8 +789,16 @@ void gameboySyncAutosave() {
             numSectors++;
         }
     }
+
+    if (clockModified && (MBC == MBC3 || MBC == HUC3)) {
+        fseek(saveFile, numRamBanks*0x2000, SEEK_SET);
+        fwrite(&gbClock, 1, sizeof(gbClock), saveFile);
+        clockModified = false;
+    }
+
     printLog("SAVE %d sectors\n", numSectors);
 
+    fflush(saveFile);
     fclose(saveFile);
     saveFile = fopen(savename, "r+b");
 
@@ -1116,5 +1134,3 @@ bool checkStateExists(int stateNum) {
     return true;
     */
 }
-
-
