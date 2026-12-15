@@ -14,10 +14,16 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
-      - name: Check available NDS packages
+      - name: Install NDS libraries
+        run: dkp-pacman -Syu --noconfirm nds-dev
+      - name: Compile NDS ROM
         run: |
-          dkp-pacman -Syu --noconfirm
-          dkp-pacman -Ss wifi || true
-          dkp-pacman -Ss fat || true
-          find /opt/devkitpro -name "*.h" | grep -E "wifi|fat" || true
-          find /opt/devkitpro -name "*.specs" || true
+          WIFI_INC=$(dirname $(find /opt/devkitpro -name "dswifi7.h" -o -name "dswifi9.h" | head -n 1) 2>/dev/null || true)
+          FAT_INC=$(dirname $(find /opt/devkitpro -name "fat.h" | head -n 1) 2>/dev/null || true)
+          make CPATH="${WIFI_INC}:${FAT_INC}"
+      - name: Upload gameyob.nds
+        uses: actions/upload-artifact@v4
+        with:
+          name: gameyob-ds
+          path: "**/*.nds"
+          if-no-files-found: error
