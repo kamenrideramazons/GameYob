@@ -14,13 +14,55 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
-      - name: Install NDS libraries
-        run: dkp-pacman -Syu --noconfirm nds-dev
+      - name: Install NDS libraries and stub legacy dswifi
+        run: |
+          dkp-pacman -Syu --noconfirm nds-dev
+          mkdir -p /opt/devkitpro/dswifi_stub/include /opt/devkitpro/dswifi_stub/lib
+
+          cat << 'EOF' > /opt/devkitpro/dswifi_stub/include/dswifi7.h
+          #pragma once
+          #include <nds.h>
+          static inline void Wifi_InitDefault(bool useFirmwareSettings) { (void)useFirmwareSettings; }
+          static inline void Wifi_Update(void) {}
+          static inline void Wifi_Sync(void) {}
+          static inline void Wifi_Timer(int num) { (void)num; }
+          EOF
+
+          cat << 'EOF' > /opt/devkitpro/dswifi_stub/include/dswifi9.h
+          #pragma once
+          #include <nds.h>
+          #define WFLAG_ARM7_ACTIVE 1
+          #define WFLAG_ARM7_RUNNING 2
+          #define WFLAG_APDATA_ADHOC 1
+          typedef struct {
+              char ssid[33];
+              u8 bssid[6];
+              u8 channel;
+              u8 rssi;
+              u16 flags;
+          } Wifi_AccessPoint;
+          static inline bool Wifi_InitDefault(bool useFirmwareSettings) { (void)useFirmwareSettings; return false; }
+          static inline void Wifi_EnableWifi(void) {}
+          static inline void Wifi_DisableWifi(void) {}
+          static inline void Wifi_ScanMode(void) {}
+          static inline int Wifi_GetNumAP(void) { return 0; }
+          static inline int Wifi_GetAPData(int apnum, Wifi_AccessPoint *apdata) { (void)apnum; (void)apdata; return -1; }
+          static inline void Wifi_RawSetPacketHandler(void (*handler)(int, int)) { (void)handler; }
+          static inline int Wifi_RawTxFrame(u16 datalen, u16 rate, u16 *data) { (void)datalen; (void)rate; (void)data; return 0; }
+          static inline void Wifi_SetChannel(int channel) { (void)channel; }
+          static inline void Wifi_SetPromiscuousMode(int enable) { (void)enable; }
+          static inline void Wifi_Timer(int num) { (void)num; }
+          EOF
+
+          arm-none-eabi-ar rcs /opt/devkitpro/dswifi_stub/lib/libdsnifi7.a
+          arm-none-eabi-ar rcs /opt/devkitpro/dswifi_stub/lib/libdsnifi9.a
       - name: Compile NDS ROM
         run: |
-          WIFI_INC=$(dirname $(find /opt/devkitpro -name "dswifi7.h" -o -name "dswifi9.h" | head -n 1) 2>/dev/null || true)
-          FAT_INC=$(dirname $(find /opt/devkitpro -name "fat.h" | head -n 1) 2>/dev/null || true)
-          make CPATH="${WIFI_INC}:${FAT_INC}"
+          LIBNDS_DIR=$(dirname $(dirname $(find /opt/devkitpro -name "fat.h" | head -n 1)))
+          echo "Using LIBNDS=$LIBNDS_DIR"
+          make LIBNDS="$LIBNDS_DIR" \
+            CPATH="/opt/devkitpro/dswifi_stub/include:${LIBNDS_DIR}/include" \
+            LIBRARY_PATH="/opt/devkitpro/dswifi_stub/lib:${LIBNDS_DIR}/lib"
       - name: Upload gameyob.nds
         uses: actions/upload-artifact@v4
         with:
