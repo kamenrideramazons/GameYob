@@ -14,14 +14,78 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
-      - name: Stub dswifi9 and test arm9 compile
+      - name: Configure legacy libnds and dswifi compatibility layer
         run: |
+          git config --global --add safe.directory /__w/GameYob/GameYob
           export PATH="/opt/devkitpro/devkitARM/bin:/opt/devkitpro/tools/bin:$PATH"
           mkdir -p /opt/devkitpro/dswifi_stub/include /opt/devkitpro/dswifi_stub/lib
 
-          cat << 'EOF' > /opt/devkitpro/dswifi_stub/include/dswifi9.h
+          cat << 'EOF' > /opt/devkitpro/dswifi_stub/include/legacy_nds.h
           #pragma once
           #include <nds.h>
+          #include <calico.h>
+
+          #ifndef FIFO_USER_01
+          #define FIFO_USER_01 1
+          #define FIFO_USER_02 2
+          #define FIFO_USER_03 3
+          #define FIFO_PM      4
+          #endif
+
+          #ifndef PM_REQ_SLEEP_DISABLE
+          #define PM_REQ_SLEEP_DISABLE 1
+          #define PM_REQ_SLEEP_ENABLE  2
+          #endif
+
+          /* Shared uncached IPC slots in main RAM (0x02FFF000) for ARM7<->ARM9 FIFO emulation */
+          typedef struct {
+              volatile u32 flag[8];
+              volatile u32 val[8];
+          } LegacyFifoShim;
+          #define LEGACY_FIFO ((LegacyFifoShim*)0x02FFF200)
+
+          static inline void fifoInit(void) {
+              for (int i = 0; i < 8; i++) LEGACY_FIFO->flag[i] = 0;
+          }
+          static inline bool fifoSendValue32(int ch, u32 value) {
+              if (ch < 0 || ch >= 8) return false;
+              LEGACY_FIFO->val[ch] = value;
+              LEGACY_FIFO->flag[ch] = 1;
+              return true;
+          }
+          static inline bool fifoCheckValue32(int ch) {
+              if (ch < 0 || ch >= 8) return false;
+              return LEGACY_FIFO->flag[ch] != 0;
+          }
+          static inline u32 fifoGetValue32(int ch) {
+              if (ch < 0 || ch >= 8) return 0;
+              LEGACY_FIFO->flag[ch] = 0;
+              return LEGACY_FIFO->val[ch];
+          }
+
+          static inline void inputGetAndSend(void) {}
+          static inline void readUserSettings(void) {}
+          static inline void irqInit(void) {}
+          static inline void resyncClock(void) {}
+          static inline void installWifiFIFO(void) {}
+          static inline void installSoundFIFO(void) {}
+          static inline void installSystemFIFO(void) {}
+          static inline void setPowerButtonCB(VoidFn cb) { (void)cb; }
+          static inline bool isRumbleInserted(void) { return false; }
+          EOF
+
+          cat << 'EOF' > /opt/devkitpro/dswifi_stub/include/dswifi7.h
+          #pragma once
+          #include "legacy_nds.h"
+          static inline void Wifi_InitDefault(bool useFirmwareSettings) { (void)useFirmwareSettings; }
+          static inline void Wifi_Update(void) {}
+          static inline void Wifi_Sync(void) {}
+          static inline void Wifi_Timer(int num) { (void)num; }
+          EOF
+
+          cat << 'EOF' > /opt/devkitpro/dswifi_stub/include/dswifi9.h
+          #pragma once
+          #include "legacy_nds.h"
           #define WFLAG_ARM7_ACTIVE 1
           #define WFLAG_ARM7_RUNNING 2
           #define WFLAG_APDATA_ADHOC 1
@@ -45,8 +109,20 @@ jobs:
           static inline void Wifi_Timer(int num) { (void)num; }
           EOF
 
+          /opt/devkitpro/devkitARM/bin/arm-none-eabi-ar rcs /opt/devkitpro/dswifi_stub/lib/libdsnifi7.a
           /opt/devkitpro/devkitARM/bin/arm-none-eabi-ar rcs /opt/devkitpro/dswifi_stub/lib/libdsnifi9.a
 
-          make -C arm9 LIBNDS="/opt/devkitpro/libnds" \
+      - name: Compile NDS ROM
+        run: |
+          export PATH="/opt/devkitpro/devkitARM/bin:/opt/devkitpro/tools/bin:$PATH"
+          make LIBNDS="/opt/devkitpro/libnds" \
             CPATH="/opt/devkitpro/dswifi_stub/include:/opt/devkitpro/libnds/include:/opt/devkitpro/calico/include" \
-            LIBRARY_PATH="/opt/devkitpro/dswifi_stub/lib:/opt/devkitpro/libnds/lib:/opt/devkitpro/calico/lib"
+            LIBRARY_PATH="/opt/devkitpro/dswifi_stub/lib:/opt/devkitpro/libnds/lib:/opt/devkitpro/calico/lib" \
+            CPPFLAGS="-include /opt/devkitpro/dswifi_stub/include/legacy_nds.h"
+
+      - name: Upload gameyob.nds
+        uses: actions/upload-artifact@v4
+        with:
+          name: gameyob-ds
+          path: "**/*.nds"
+          if-no-files-found: error
