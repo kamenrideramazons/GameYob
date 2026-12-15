@@ -84,6 +84,7 @@ extern u16 dmaLength;
 extern int dmaMode;
 
 extern bool saveModified;
+extern bool clockModified;
 extern bool dirtySectors[MAX_SRAM_SIZE/512];
 extern int numSaveWrites;
 extern bool autosaveStarted;
