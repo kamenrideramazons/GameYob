@@ -12,7 +12,7 @@ jobs:
       image: devkitpro/devkitarm:latest
     steps:
       - uses: actions/checkout@v4
-      - name: Install legacy NDS libraries (dswifi & libfat)
+      - name: Install legacy NDS libraries
         run: dkp-pacman -Syu --noconfirm dswifi libfat-nds
       - name: Compile NDS ROM
         run: make
