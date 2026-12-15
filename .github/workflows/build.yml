@@ -12,9 +12,13 @@ jobs:
       image: devkitpro/devkitarm:latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - name: Install legacy NDS libraries
-        run: dkp-pacman -Syu --noconfirm dswifi libfat-nds
+        run: dkp-pacman -Syu --noconfirm libnds dswifi libfat-nds
       - name: Compile NDS ROM
+        env:
+          LIBNDS: /opt/devkitpro/libnds
         run: make
       - name: Upload gameyob.nds
         uses: actions/upload-artifact@v4
