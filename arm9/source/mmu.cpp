@@ -74,6 +74,7 @@ int dmaMode;
 
 // Autosaving stuff
 bool saveModified=false;
+bool clockModified=false;
 bool dirtySectors[MAX_SRAM_SIZE/AUTOSAVE_SECTOR_SIZE];
 int numSaveWrites=0;
 bool autosaveStarted = false;
@@ -215,8 +216,7 @@ void writeSram(u16 addr, u8 val) {
 
 void writeClockStruct() {
     if (autoSavingEnabled) {
-        fseek(saveFile, numRamBanks*0x2000, SEEK_SET);
-        fwrite(&gbClock, 1, sizeof(gbClock), saveFile);
+        clockModified = true;
         saveModified = true;
     }
 }
@@ -566,6 +566,7 @@ void initMMU()
     ioRam[0x55] = 0xff;
 
     memset(dirtySectors, 0, sizeof(dirtySectors));
+    clockModified = false;
 }
 
 void mapMemory() {
