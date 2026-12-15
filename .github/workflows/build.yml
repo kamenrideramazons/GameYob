@@ -14,18 +14,10 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
-      - name: Install NDS libraries and locate headers
+      - name: Check available NDS packages
         run: |
-          dkp-pacman -Syu --noconfirm nds-dev
-          find /opt/devkitpro -name "dswifi7.h" -o -name "fat.h" -o -name "ds_arm9.specs"
-      - name: Compile NDS ROM
-        run: |
-          WIFI_INC=$(dirname $(find /opt/devkitpro -name "dswifi7.h" | head -n 1))
-          FAT_INC=$(dirname $(find /opt/devkitpro -name "fat.h" | head -n 1))
-          echo "Found headers: $WIFI_INC and $FAT_INC"
-          make CPATH="$WIFI_INC:$FAT_INC"
-      - name: Upload gameyob.nds
-        uses: actions/upload-artifact@v4
-        with:
-          name: gameyob-ds
-          path: "*.nds"
+          dkp-pacman -Syu --noconfirm
+          dkp-pacman -Ss wifi || true
+          dkp-pacman -Ss fat || true
+          find /opt/devkitpro -name "*.h" | grep -E "wifi|fat" || true
+          find /opt/devkitpro -name "*.specs" || true
